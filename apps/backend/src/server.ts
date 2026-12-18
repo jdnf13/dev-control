@@ -52,7 +52,7 @@ function main(): void {
 
   app.get('/api/v1/health', (_req, res) => res.json({ ok: true, version: VERSION }));
   app.use('/api/v1/auth', authRouter(sessions, cfg.server.sessionDays));
-  app.use('/api/v1', requireAuth(sessions), apiRouter({ hub, projects, productivity, version: VERSION }));
+  app.use('/api/v1', requireAuth(sessions), apiRouter({ hub, broker, projects, productivity, version: VERSION }));
 
   // Certificado de la CA local (público) para instalarlo en la tablet.
   app.get('/ca.crt', (_req, res) => {

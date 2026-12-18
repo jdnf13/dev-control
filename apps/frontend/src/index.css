@@ -39,6 +39,9 @@ textarea {
   .btn-primary {
     @apply border-accent bg-accent/20 text-accent active:bg-accent/30;
   }
+  .btn-danger {
+    @apply border-bad bg-bad/15 text-bad active:bg-bad/30;
+  }
   .chip {
     @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold;
   }

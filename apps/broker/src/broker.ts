@@ -1,11 +1,12 @@
-// devcontrol-broker: proxy local de SOLO LECTURA hacia Docker y el gestor de servicios
-// (systemd en Linux, launchd en macOS).
+// devcontrol-broker: proxy local hacia Docker y el gestor de servicios (systemd en Linux,
+// launchd en macOS). Es de SOLO LECTURA salvo una acción fija: apagar el equipo.
 //
 // Es el único proceso de DEV CONTROL con acceso al socket de Docker y al gestor de servicios.
 // En Linux el backend expuesto a la LAN se ejecuta con los sockets Unix bloqueados (seccomp) y
 // solo puede pedir aquí un conjunto cerrado de consultas:
 //   GET /v1/docker    -> lista de contenedores (Docker: GET /containers/json)
 //   GET /v1/services  -> estado de las unidades de la allowlist de config.json
+//   POST /v1/power/shutdown -> apaga el equipo (desactivable con power.shutdown: false)
 // No acepta otros métodos, rutas ni parámetros. Escucha solo en 127.0.0.1 y exige token.
 import { execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -36,6 +37,7 @@ interface Cfg {
   port: number;
   system: string[];
   user: string[];
+  shutdown: boolean;
 }
 
 function loadCfg(): Cfg {
@@ -49,7 +51,12 @@ function loadCfg(): Cfg {
     }
     return list as string[];
   };
-  return { port, system: units(raw?.services?.system, 'system'), user: units(raw?.services?.user, 'user') };
+  return {
+    port,
+    system: units(raw?.services?.system, 'system'),
+    user: units(raw?.services?.user, 'user'),
+    shutdown: raw?.power?.shutdown !== false,
+  };
 }
 
 function loadOrCreateToken(): Buffer {
@@ -99,6 +106,60 @@ function systemctlShow(scope: 'system' | 'user', units: string[]): Promise<unkno
       );
     });
   });
+}
+
+// ---------- Apagado ----------
+function execOut(bin: string, args: string[], timeout = 5000): Promise<{ ok: boolean; out: string }> {
+  return new Promise((resolve) => {
+    execFile(bin, args, { timeout, maxBuffer: 64 * 1024, shell: false }, (err, stdout, stderr) =>
+      resolve({ ok: !err, out: String(stdout || stderr || err?.message || '').trim() }),
+    );
+  });
+}
+
+/**
+ * Linux: pregunta a logind si este usuario puede apagar sin contraseña ("yes" solo con una
+ * sesión activa y sin otros usuarios conectados) y, tras responder, ejecuta systemctl poweroff.
+ * macOS: pide el apagado a System Events (la primera vez macOS pide permiso de Automatización).
+ */
+async function shutdown(): Promise<{ status: number; body: { ok: boolean; message: string } }> {
+  if (IS_MAC) {
+    const r = await execOut('/usr/bin/osascript', ['-e', 'tell application "System Events" to shut down'], 15_000);
+    if (!r.ok) {
+      const denied = /-1743|not allowed|no autorizado/i.test(r.out);
+      return {
+        status: denied ? 403 : 500,
+        body: {
+          ok: false,
+          message: denied
+            ? 'macOS no dio permiso: en el Mac, Ajustes del Sistema → Privacidad y seguridad → Automatización → node → System Events'
+            : `No se pudo apagar: ${r.out.slice(0, 200)}`,
+        },
+      };
+    }
+    return { status: 202, body: { ok: true, message: 'Apagando el Mac (las apps con cambios sin guardar pueden detenerlo)' } };
+  }
+  const can = await execOut('busctl', ['call', 'org.freedesktop.login1', '/org/freedesktop/login1', 'org.freedesktop.login1.Manager', 'CanPowerOff']);
+  const answer = /"(\w+)"/.exec(can.out)?.[1] ?? 'unknown';
+  if (answer !== 'yes') {
+    return {
+      status: 409,
+      body: {
+        ok: false,
+        message:
+          answer === 'challenge'
+            ? 'El sistema pide contraseña de administrador para apagar (¿no hay sesión gráfica activa o hay otros usuarios conectados?)'
+            : `El sistema no permite apagar ahora (CanPowerOff: ${answer})`,
+      },
+    };
+  }
+  // Se responde primero y se apaga después, para que la respuesta llegue a la tablet.
+  setTimeout(() => {
+    execOut('systemctl', ['poweroff'], 10_000).then((r) => {
+      if (!r.ok) process.stderr.write(`ERROR apagado: ${r.out}\n`);
+    });
+  }, 1500);
+  return { status: 202, body: { ok: true, message: 'Apagando el equipo' } };
 }
 
 // ---------- Docker ----------
@@ -172,9 +233,16 @@ function main(): void {
   const server = createServer(async (req, res) => {
     // Host fijo: bloquea ataques de DNS rebinding desde un navegador local.
     if (req.headers.host !== expectedHost) return send(res, 421, { error: 'host' });
-    if (req.method !== 'GET') return send(res, 405, { error: 'method' });
+    const isShutdown = req.method === 'POST' && req.url === '/v1/power/shutdown';
+    if (req.method !== 'GET' && !isShutdown) return send(res, 405, { error: 'method' });
     if (!authorized(req)) return send(res, 401, { error: 'unauthorized' });
     try {
+      if (isShutdown) {
+        if (!cfg.shutdown) return send(res, 403, { ok: false, message: 'El apagado está desactivado en config.json (power.shutdown)' });
+        process.stdout.write('WARN apagado solicitado\n');
+        const r = await shutdown();
+        return send(res, r.status, r.body);
+      }
       if (req.url === '/v1/docker') return send(res, 200, await dockerContainers());
       if (req.url === '/v1/services') {
         const show = IS_MAC ? launchdShow : systemctlShow;

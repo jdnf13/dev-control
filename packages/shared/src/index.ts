@@ -48,6 +48,12 @@ export interface ServiceStatus {
   description: string;
 }
 
+// POST /api/v1/system/shutdown -> 202
+export interface ShutdownResult {
+  ok: boolean;
+  message: string;
+}
+
 // ---------- Workspace ----------
 export interface GitCommit {
   hash: string;

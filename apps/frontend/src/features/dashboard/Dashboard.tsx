@@ -1,4 +1,6 @@
-import type { ServiceStatus } from '@devcontrol/shared';
+import { useEffect, useState } from 'react';
+import type { ServiceStatus, ShutdownResult } from '@devcontrol/shared';
+import { api, ApiFailure } from '../../api/client';
 import { useStore } from '../../store/store';
 import { Card, Chip, Empty, Meter, Sparkline, type Tone } from '../../ui/components';
 import { bytes, duration, rate } from '../../ui/format';
@@ -8,6 +10,54 @@ function serviceTone(s: ServiceStatus): Tone {
   if (s.active === 'failed') return 'bad';
   if (s.active === 'activating' || s.active === 'deactivating' || s.active === 'reloading') return 'warn';
   return 'muted';
+}
+
+/** Apagar el equipo: primer toque pide confirmación (se cancela sola a los 8 s), el segundo apaga. */
+function ShutdownControl(props: { hostname: string }) {
+  const [state, setState] = useState<{ kind: 'idle' | 'confirm' | 'busy' | 'done' | 'error'; msg?: string }>({ kind: 'idle' });
+
+  useEffect(() => {
+    if (state.kind !== 'confirm') return;
+    const t = setTimeout(() => setState({ kind: 'idle' }), 8000);
+    return () => clearTimeout(t);
+  }, [state.kind]);
+
+  async function shutdown() {
+    setState({ kind: 'busy' });
+    try {
+      const r = await api<ShutdownResult>('/system/shutdown', { method: 'POST', body: { confirm: 'shutdown' }, timeoutMs: 25_000 });
+      setState({ kind: 'done', msg: r.message });
+    } catch (e) {
+      setState({ kind: 'error', msg: e instanceof ApiFailure ? e.message : 'No se pudo apagar' });
+    }
+  }
+
+  if (state.kind === 'done') return <p className="mt-3 text-sm font-medium text-bad">{state.msg}…</p>;
+  if (state.kind === 'confirm' || state.kind === 'busy') {
+    return (
+      <div className="mt-3 rounded-lg border border-bad/50 bg-bad/10 p-2">
+        <p className="mb-2 text-sm">
+          ¿Apagar <b>{props.hostname}</b>? Se cerrarán todas las aplicaciones.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn text-sm" onClick={() => setState({ kind: 'idle' })} disabled={state.kind === 'busy'}>
+            Cancelar
+          </button>
+          <button className="btn btn-danger text-sm" onClick={shutdown} disabled={state.kind === 'busy'}>
+            {state.kind === 'busy' ? 'Apagando…' : 'Sí, apagar'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3">
+      <button className="btn btn-danger w-full text-sm" onClick={() => setState({ kind: 'confirm' })}>
+        ⏻ Apagar equipo
+      </button>
+      {state.kind === 'error' && <p className="mt-1 text-sm text-bad">{state.msg}</p>}
+    </div>
+  );
 }
 
 export function Dashboard() {
@@ -91,6 +141,7 @@ export function Dashboard() {
             </div>
           ))}
         </div>
+        <ShutdownControl hostname={m.hostname} />
       </Card>
 
       <Card title="Servicios" className="sm:col-span-2 md:col-span-3 md:short:col-span-1">

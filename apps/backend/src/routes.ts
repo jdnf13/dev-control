@@ -1,15 +1,18 @@
 import { Router } from 'express';
-import type { Snapshot } from '@devcontrol/shared';
+import type { ShutdownResult, Snapshot } from '@devcontrol/shared';
+import type { BrokerClient } from './core/brokerClient.ts';
 import { HttpError } from './core/http.ts';
+import { log } from './core/log.ts';
 import type { ProjectsService } from './modules/git/projects.ts';
 import type { ProductivityStore } from './modules/productivity/service.ts';
 import type { Hub } from './realtime/hub.ts';
 import { saveDisplayReport } from './modules/display/report.ts';
 import { normalizeIp } from './security/lanGuard.ts';
 
-// Rutas autenticadas de /api/v1. Todas son de lectura salvo productividad y "rescan".
+// Rutas autenticadas de /api/v1. Todas son de lectura salvo productividad, "rescan" y el apagado.
 export function apiRouter(deps: {
   hub: Hub;
+  broker: BrokerClient;
   projects: ProjectsService;
   productivity: ProductivityStore;
   version: string;
@@ -44,6 +47,24 @@ export function apiRouter(deps: {
 
   r.get('/system/metrics', async (_req, res) => res.json(await hub.get('metrics')));
   r.get('/system/services', async (_req, res) => res.json(await hub.get('services')));
+  // Apagar el equipo. Exige {confirm: "shutdown"} para que ninguna petición accidental lo dispare.
+  r.post('/system/shutdown', async (req, res) => {
+    const ip = normalizeIp(req.socket.remoteAddress);
+    if ((req.body as { confirm?: unknown } | undefined)?.confirm !== 'shutdown') {
+      throw new HttpError(400, 'bad_request', 'Falta la confirmación de apagado');
+    }
+    log.warn('apagado solicitado', { ip });
+    let result: ShutdownResult;
+    try {
+      result = await deps.broker.shutdown();
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      log.error('apagado rechazado', { ip, reason: (e as Error).message });
+      throw new HttpError(status === 403 || status === 409 ? status : 502, 'shutdown_failed', (e as Error).message);
+    }
+    res.status(202).json(result);
+  });
+
   r.get('/docker/containers', async (_req, res) => res.json(await hub.get('docker')));
   r.get('/display/status', async (_req, res) => res.json(await hub.get('display', 3000)));
   r.post('/display/report', (req, res) =>

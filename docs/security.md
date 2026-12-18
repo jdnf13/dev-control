@@ -35,6 +35,15 @@ Por eso el proceso expuesto a la red se ejecuta sin sockets Unix. Si alguien log
 - lanzar unidades con `systemd-run --user`,
 - leer más que las dos consultas fijas del broker.
 
+### Apagado del equipo
+
+Es la única acción que modifica el sistema y sigue el mismo camino que las consultas: el backend no puede apagar por sí mismo, solo pedírselo al broker con `POST /v1/power/shutdown`, la única ruta que acepta POST.
+
+- El backend exige sesión válida, el mismo origen y el cuerpo `{"confirm":"shutdown"}`, y registra la IP que lo pidió (`WARN apagado solicitado`).
+- El broker comprueba `power.shutdown` en su propia lectura del config. Así, un backend comprometido no puede saltarse la desactivación.
+- En Linux usa `systemctl poweroff` sin root. polkit lo permite porque el usuario tiene una sesión activa. Antes, el broker pregunta a logind (`CanPowerOff`) y, si la respuesta no es `yes` (por ejemplo, sin sesión gráfica o con otros usuarios conectados), no apaga y lo explica.
+- Riesgo: cualquiera con la contraseña del panel, o con la tablet ya autenticada, puede apagar el equipo. Si no lo necesitas, pon `power.shutdown: false`.
+
 ### macOS
 
 En macOS los servicios corren como agentes de launchd y no existe un equivalente a `RestrictAddressFamilies`. El backend sigue hablando con Docker y launchd solo a través del broker, pero eso es una convención del código, no una barrera del sistema: si alguien ejecutara código en el backend, podría abrir el socket de Docker directamente. Para reducir el riesgo, limita `allowedCidrs` a la IP de la tablet y no expongas el puerto fuera de la LAN.

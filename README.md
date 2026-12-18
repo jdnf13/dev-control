@@ -95,6 +95,7 @@ Los agentes arrancan al iniciar sesión en el Mac. Si actualizas Node, vuelve a 
 | Discos | Muestra el volumen de datos (como `/`) y los discos externos en `/Volumes`, sin los volúmenes internos de APFS |
 | Temperatura | En chips Apple no hay sensor accesible sin root: la tarjeta CPU muestra «sin sensor» |
 | Display | Detecta Weylus y Deskreen en `/Applications` y con `ps`. Necesitan el permiso de Grabación de pantalla |
+| Apagado | Lo pide a System Events. La primera vez macOS pide permiso de Automatización para `node` (hay que aceptarlo en el Mac). Si una app tiene cambios sin guardar, puede detener el apagado |
 | Aislamiento | No hay equivalente al bloqueo de sockets Unix de systemd: el backend sí podría hablar con Docker si lo comprometieran. Ver [docs/security.md](docs/security.md) |
 
 ## Preparar la Fire HD 8
@@ -116,7 +117,7 @@ Los agentes arrancan al iniciar sesión en el Mac. Si actualizas Node, vuelve a 
 
 | Pestaña | Contenido |
 |---|---|
-| Sistema | CPU (total, por núcleo, historial de 2 min y temperatura), RAM y swap, discos, red, uptime y servicios de la allowlist |
+| Sistema | CPU (total, por núcleo, historial de 2 min y temperatura), RAM y swap, discos, red, uptime y servicios de la allowlist. Botón **Apagar equipo**, que pide una confirmación (se cancela sola a los 8 s) |
 | Workspace | Repos Git descubiertos bajo `projects.roots`: rama, ahead/behind, cambios y último commit. Al tocar uno se ven los ficheros cambiados. Contenedores Docker |
 | Productividad | Reloj, pomodoro (25/50 de enfoque y 5/15 de descanso, con aviso sonoro), tareas y sesiones de hoy. Funciona sin conexión y sincroniza al volver |
 | Display | Sesión gráfica del host, estado de Weylus y Deskreen, y diagnóstico de la tablet. Cada card tiene **Copiar**. **Enviar al host** guarda toda la vista en `~/.local/share/devcontrol/reports/display-latest.txt` (y una copia con fecha; se conservan las últimas 20) |
@@ -140,6 +141,7 @@ Se puede abrir en varios navegadores y dispositivos a la vez: cada cliente tiene
 | `projects.roots` / `maxDepth` / `include` / `excludeDirs` | Descubrimiento de repos. Se ignoran los directorios ocultos y los enlaces simbólicos |
 | `services.system` / `services.user` | Allowlist de unidades. El broker la valida por su cuenta |
 | `network.iface` | Interfaz que se muestra en el panel de red |
+| `power.shutdown` | `false` desactiva el botón de apagado en el broker. Si no aparece, está activado |
 
 Después de editar el config, reinicia los servicios: `systemctl --user restart devcontrol-broker devcontrol-backend`.
 
