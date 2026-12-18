@@ -1,0 +1,25 @@
+{
+  "name": "dev-control",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "DEV CONTROL: panel táctil LAN para una estación de trabajo Linux (Fire HD 8 + Silk)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "npm run build -w @devcontrol/frontend",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "start": "npm run start -w @devcontrol/backend",
+    "start:broker": "npm run start -w @devcontrol/broker",
+    "dev:frontend": "npm run dev -w @devcontrol/frontend",
+    "setup:config": "node scripts/init-config.ts",
+    "setup:password": "node scripts/set-password.ts",
+    "setup:certs": "bash scripts/gen-certs.sh",
+    "setup:units": "bash scripts/render-units.sh"
+  }
+}

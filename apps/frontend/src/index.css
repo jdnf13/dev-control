@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  font-family: system-ui, -apple-system, 'Roboto', 'Segoe UI', sans-serif;
+  font-size: 17px;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+* {
+  transition: none !important;
+  animation: none !important;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-panel p-3;
+  }
+  .card-title {
+    @apply mb-2 text-xs font-semibold uppercase tracking-wider text-muted;
+  }
+  .btn {
+    @apply inline-flex min-h-[52px] min-w-[52px] items-center justify-center rounded-xl border border-line bg-[#20242d] px-4 text-base font-medium active:bg-[#2c313c] disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent/20 text-accent active:bg-accent/30;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold;
+  }
+  .scroll {
+    @apply overflow-y-auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Modo compacto: alto de pantalla pequeño. Los objetivos táctiles siguen en ≥ 44 px. */
+  @media (max-height: 520px) {
+    .btn {
+      @apply min-h-[44px] px-3 text-[15px];
+    }
+    .card {
+      @apply p-2;
+    }
+    .card-title {
+      @apply mb-1;
+    }
+  }
+}

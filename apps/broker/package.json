@@ -1,0 +1,16 @@
+{
+  "name": "@devcontrol/broker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Proxy local de solo lectura hacia Docker y systemd/launchd (sin dependencias)",
+  "scripts": {
+    "start": "node src/broker.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

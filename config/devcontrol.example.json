@@ -1,0 +1,41 @@
+{
+  "server": {
+    "host": "192.168.20.98",
+    "port": 7443,
+    "allowedCidrs": ["192.168.20.0/24"],
+    "sessionDays": 7
+  },
+  "broker": {
+    "port": 7444
+  },
+  "projects": {
+    "roots": ["/home/david"],
+    "maxDepth": 4,
+    "include": [],
+    "excludeDirs": ["node_modules", "vendor", "dist", "build", "target", "venv", "__pycache__", "snap"]
+  },
+  "services": {
+    "system": [
+      "docker.service",
+      "containerd.service",
+      "NetworkManager.service",
+      "thermald.service",
+      "mbpfan.service",
+      "cups.service",
+      "unattended-upgrades.service"
+    ],
+    "user": [
+      "devcontrol-backend.service",
+      "devcontrol-broker.service",
+      "pipewire.service",
+      "wireplumber.service"
+    ]
+  },
+  "network": {
+    "iface": "wlp2s0"
+  },
+  "display": {
+    "weylusPort": 1701,
+    "deskreenPort": 3131
+  }
+}
